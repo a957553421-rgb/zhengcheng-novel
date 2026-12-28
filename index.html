@@ -318,9 +318,9 @@
       <h1 class="chapter-title" id="chapterTitle"></h1>
       <div class="chapter-body" id="chapterBody"></div>
       <nav class="chapter-nav">
-        <button class="btn" id="prevBtn">← 上一节</button>
+        <button class="btn" id="prevBtn">← 上一章</button>
         <button class="btn" id="midTocBtn">目录</button>
-        <button class="btn primary" id="nextBtn">下一节 →</button>
+        <button class="btn primary" id="nextBtn">下一章 →</button>
       </nav>
     </article>
   </main>
@@ -334,17 +334,15 @@
     <div class="drawer-list" id="tocList"></div>
   </aside>
 
-  <script src="chapters.js"></script>
-  <script src="chapters_45_60.js"></script>
-  <script src="chapters_61_75.js"></script>
-  <script src="chapters_76_90.js"></script>
-  <script src="chapters_91_100.js"></script>
+  <script src="chapters_01_20.js"></script>
+  <script src="chapters_21_25.js"></script>
   <script>
     (function () {
       const data = window.NOVEL_DATA;
       if (!data || !data.chapters || !data.chapters.length) return;
 
-      const STORAGE_KEY = "zhengcheng_novel_state_v2";
+      const STORAGE_KEY = "zhengcheng_novel_state_v3";
+      const LEGACY_KEY = "zhengcheng_novel_state_v2";
       const themes = [
         { id: "sepia", label: "护眼" },
         { id: "light", label: "日间" },
@@ -352,16 +350,29 @@
       ];
 
       let state = {
-        chapterIndex: 24,
+        chapterIndex: 8,
         fontSize: 18,
         themeIndex: 0
       };
 
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        if (typeof saved.chapterIndex === "number") state.chapterIndex = saved.chapterIndex;
-        if (typeof saved.fontSize === "number") state.fontSize = saved.fontSize;
-        if (typeof saved.themeIndex === "number") state.themeIndex = saved.themeIndex;
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (typeof saved.chapterIndex === "number") state.chapterIndex = saved.chapterIndex;
+          if (typeof saved.fontSize === "number") state.fontSize = saved.fontSize;
+          if (typeof saved.themeIndex === "number") state.themeIndex = saved.themeIndex;
+        } else {
+          const legacyRaw = localStorage.getItem(LEGACY_KEY);
+          if (legacyRaw) {
+            const legacy = JSON.parse(legacyRaw);
+            if (typeof legacy.chapterIndex === "number") {
+              state.chapterIndex = Math.floor(legacy.chapterIndex / 5);
+            }
+            if (typeof legacy.fontSize === "number") state.fontSize = legacy.fontSize;
+            if (typeof legacy.themeIndex === "number") state.themeIndex = legacy.themeIndex;
+          }
+        }
       } catch (e) {}
 
       state.chapterIndex = Math.max(0, Math.min(state.chapterIndex, data.chapters.length - 1));
@@ -415,7 +426,7 @@
           }
           const btn = document.createElement("button");
           btn.className = "toc-item" + (idx === state.chapterIndex ? " active" : "");
-          btn.textContent = `第 ${ch.title} 节`;
+          btn.textContent = `第 ${ch.id} 章 · ${ch.title}`;
           btn.addEventListener("click", () => {
             goToChapter(idx);
             toggleDrawer(false);
@@ -426,8 +437,8 @@
 
       function renderChapter() {
         const ch = data.chapters[state.chapterIndex];
-        els.chapterMeta.textContent = `${ch.volume || ""} · 第 ${state.chapterIndex + 1} / ${data.chapters.length} 节`;
-        els.chapterTitle.textContent = `第 ${ch.title} 节`;
+        els.chapterMeta.textContent = `${ch.volume || ""} · 第 ${state.chapterIndex + 1} / ${data.chapters.length} 章`;
+        els.chapterTitle.textContent = `第 ${ch.id} 章 · ${ch.title}`;
         els.chapterBody.innerHTML = ch.content
           .trim()
           .split(/\n\s*\n/)
@@ -436,9 +447,9 @@
 
         els.prevBtn.disabled = state.chapterIndex === 0;
         els.nextBtn.disabled = state.chapterIndex === data.chapters.length - 1;
-        els.nextBtn.textContent = state.chapterIndex === data.chapters.length - 1 ? "已读至最新节" : "下一节 →";
+        els.nextBtn.textContent = state.chapterIndex === data.chapters.length - 1 ? "已读至最新章" : "下一章 →";
 
-        document.title = `第 ${ch.title} 节 - ${data.title}`;
+        document.title = `第 ${ch.id} 章 ${ch.title} - ${data.title}`;
         renderTOC();
         saveState();
       }
