@@ -240,6 +240,25 @@
       font-size: 17px;
     }
 
+    .drawer-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-btn.active {
+      background: rgba(196, 69, 105, 0.14);
+      border-color: rgba(196, 69, 105, 0.5);
+      color: #c44569;
+      font-weight: 600;
+    }
+
+    body[data-theme="dark"] .filter-btn.active {
+      background: rgba(232, 106, 146, 0.18);
+      border-color: rgba(232, 106, 146, 0.5);
+      color: #f38ba8;
+    }
+
     .drawer-list {
       flex: 1;
       overflow-y: auto;
@@ -254,7 +273,10 @@
     }
 
     .toc-item {
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       width: 100%;
       text-align: left;
       border: none;
@@ -265,6 +287,31 @@
       font-size: 14px;
       cursor: pointer;
       margin-bottom: 2px;
+    }
+
+    .toc-item-title {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.4;
+    }
+
+    .toc-badge {
+      flex-shrink: 0;
+      font-size: 11px;
+      line-height: 1;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(196, 69, 105, 0.12);
+      color: #b83258;
+      border: 1px solid rgba(196, 69, 105, 0.32);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    body[data-theme="dark"] .toc-badge {
+      background: rgba(243, 139, 168, 0.15);
+      color: #f38ba8;
+      border-color: rgba(243, 139, 168, 0.38);
     }
 
     .toc-item:hover {
@@ -329,7 +376,10 @@
   <aside class="drawer" id="drawer">
     <div class="drawer-header">
       <h2>目录</h2>
-      <button class="btn" id="closeDrawer">关闭</button>
+      <div class="drawer-actions">
+        <button class="btn filter-btn" id="intimateFilterBtn" title="仅显示含情感亲密戏的章节">♥ 亲密</button>
+        <button class="btn" id="closeDrawer">关闭</button>
+      </div>
     </div>
     <div class="drawer-list" id="tocList"></div>
   </aside>
@@ -349,6 +399,7 @@
   <script src="chapters_21_25.js?v=24"></script>
   <script src="chapters_26_30.js?v=29"></script>
   <script src="chapters_31_35.js?v=35"></script>
+  <script src="chapters_36_40.js?v=40"></script>
   <script>
     (function () {
       const data = window.NOVEL_DATA;
@@ -438,6 +489,7 @@
         tocBtn: document.getElementById("tocBtn"),
         midTocBtn: document.getElementById("midTocBtn"),
         closeDrawer: document.getElementById("closeDrawer"),
+        intimateFilterBtn: document.getElementById("intimateFilterBtn"),
         drawer: document.getElementById("drawer"),
         backdrop: document.getElementById("backdrop"),
         tocList: document.getElementById("tocList"),
@@ -508,10 +560,27 @@
         els.themeBtn.textContent = theme.label;
       }
 
+      const INTIMATE_IDS = new Set([6, 9, 18, 20, 24, 29, 31, 34]);
+      let onlyIntimate = false;
+
+      function isIntimateChapter(ch) {
+        return !!(ch && (ch.intimate || INTIMATE_IDS.has(ch.id)));
+      }
+
+      function updateFilterButton() {
+        if (!els.intimateFilterBtn) return;
+        const count = data.chapters.filter(isIntimateChapter).length;
+        els.intimateFilterBtn.classList.toggle("active", onlyIntimate);
+        els.intimateFilterBtn.textContent = onlyIntimate ? `♥ 仅看亲密 (${count})` : `♥ 亲密 (${count})`;
+      }
+
       function renderTOC() {
+        updateFilterButton();
         els.tocList.innerHTML = "";
         let lastVol = "";
         data.chapters.forEach((ch, idx) => {
+          const intimate = isIntimateChapter(ch);
+          if (onlyIntimate && !intimate) return;
           if (ch.volume && ch.volume !== lastVol) {
             const v = document.createElement("div");
             v.className = "vol-label";
@@ -523,7 +592,19 @@
           btn.className = "toc-item" + (idx === state.chapterIndex ? " active" : "");
           const pct = state.scrollMap[ch.id];
           const suffix = pct && pct >= 5 ? ` (${Math.round(pct)}%)` : "";
-          btn.textContent = `第 ${ch.id} 章 · ${ch.title}${suffix}`;
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "toc-item-title";
+          titleSpan.textContent = `第 ${ch.id} 章 · ${ch.title}${suffix}`;
+          btn.appendChild(titleSpan);
+
+          if (intimate) {
+            const badge = document.createElement("span");
+            badge.className = "toc-badge";
+            badge.textContent = "♥ 亲密";
+            btn.appendChild(badge);
+          }
+
           btn.addEventListener("click", () => {
             goToChapter(idx, true);
             toggleDrawer(false);
@@ -574,6 +655,12 @@
       els.tocBtn.addEventListener("click", () => toggleDrawer(true));
       els.midTocBtn.addEventListener("click", () => toggleDrawer(true));
       els.closeDrawer.addEventListener("click", () => toggleDrawer(false));
+      if (els.intimateFilterBtn) {
+        els.intimateFilterBtn.addEventListener("click", () => {
+          onlyIntimate = !onlyIntimate;
+          renderTOC();
+        });
+      }
       els.backdrop.addEventListener("click", () => toggleDrawer(false));
 
       els.fontDec.addEventListener("click", () => {
